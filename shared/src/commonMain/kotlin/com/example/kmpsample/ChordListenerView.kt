@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kmpsample.pitchDetection.ChromaListener
+import com.example.kmpsample.signalProcessing.AudioPlayer
+import com.example.kmpsample.signalProcessing.WindowedAudioSource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,7 +40,9 @@ private const val CONFIDENCE_THRESHOLD = 0.7f
 private const val STRONG_MATCH_THRESHOLD = 0.85f
 
 @Composable
-fun ChordListenerView(viewModel: ChordListenerViewModel = viewModel { ChordListenerViewModel() }) {
+fun ChordListenerView(
+    viewModel: ChordListenerViewModel
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val match = state?.chordMatch
     val chromaVector = state?.chromaVector

@@ -6,11 +6,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 
 class ChromaListener(
-    private val windowedAudioSource: WindowedAudioSource = WindowedAudioSource(),
+    private val windowedAudioSource: WindowedAudioSource,
     private val chromaAnalyzer: ChromaAnalyzer = ChromaAnalyzer(),
     private val sampleRate: Int = 44100,
 ) {
     fun listen(): Flow<ChromaVector> = windowedAudioSource.windows().mapNotNull { window ->
-        chromaAnalyzer.computeChroma(window, sampleRate)
+        chromaAnalyzer.computeChroma(window.samples, window.sampleRate)
     }
 }

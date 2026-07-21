@@ -7,9 +7,7 @@ import kotlinx.coroutines.flow.map
 
 /// try to write myself
 class StablePitchListener(
-    private val pitchListener: PitchListener = PitchListener(
-        WindowedAudioSource()
-        )
+    private val pitchListener: PitchListener
 ) {
     private val minReportThreshold = 7;
     private val windowSize = 10;

@@ -6,6 +6,7 @@ import com.example.kmpsample.chords.ChordMatch
 import com.example.kmpsample.chords.ChordMatcher
 import com.example.kmpsample.pitchDetection.ChromaListener
 import com.example.kmpsample.pitchDetection.ChromaVector
+import com.example.kmpsample.signalProcessing.WindowedAudioSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +18,7 @@ data class ChordListenerViewState (
     val chromaVector: ChromaVector?
 )
 
-class ChordListenerViewModel(private val chromaListener: ChromaListener = ChromaListener()): ViewModel( ) {
+class ChordListenerViewModel(private val chromaListener: ChromaListener): ViewModel( ) {
     private val _state = MutableStateFlow<ChordListenerViewState?>(null)
     val state: StateFlow<ChordListenerViewState?> = _state.asStateFlow()
 

@@ -7,10 +7,9 @@ import kotlinx.coroutines.flow.transform
 
 class PitchListener(
     private val source: WindowedAudioSource,
-    private val sampleRate: Int = 44100
 ) {
     fun noteFlow(): Flow<String?> = source.windows().map { window ->
-        PitchDetector().detectFrequency(window, sampleRate)?.let { freq ->
+        PitchDetector().detectFrequency(window.samples, window.sampleRate)?.let { freq ->
             NoteMapper.frequencyToNoteName(freq)
         }
     }

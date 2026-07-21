@@ -4,9 +4,10 @@ import kotlinx.coroutines.flow.Flow
 
 interface AudioPlayer {
     fun samples(): Flow<FloatArray>
+    val sampleRate: Int
 }
 
-expect fun getAudioPlayer(): AudioPlayer;
+
 fun ByteArray.toFloatArray(length: Int): FloatArray {
     val out = FloatArray(length / 2)
     for (i in out.indices) {

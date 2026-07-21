@@ -14,37 +14,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kmpsample.pitchDetection.ChromaListener
+import com.example.kmpsample.signalProcessing.AudioPlayer
+import com.example.kmpsample.signalProcessing.WindowedAudioSource
 import org.jetbrains.compose.resources.painterResource
 
 import kmpsample.shared.generated.resources.Res
 import kmpsample.shared.generated.resources.compose_multiplatform
 
 @Composable
-@Preview
-fun App() {
+//@Preview - cant preview with injected objects
+fun App(audioPlayer: AudioPlayer) {
     MaterialTheme {
-        ChordListenerView()
-//        var showContent by remember { mutableStateOf(false) }
-//        Column(
-//            modifier = Modifier
-//                .background(MaterialTheme.colorScheme.primaryContainer)
-//                .safeContentPadding()
-//                .fillMaxSize(),
-//            horizontalAlignment = Alignment.CenterHorizontally,
-//        ) {
-//            Button(onClick = { showContent = !showContent }) {
-//                Text("Click me!")
-//            }
-//            AnimatedVisibility(showContent) {
-//                val greeting = remember { Greeting().greet() }
-//                Column(
-//                    modifier = Modifier.fillMaxWidth(),
-//                    horizontalAlignment = Alignment.CenterHorizontally,
-//                ) {
-//                    Image(painterResource(Res.drawable.compose_multiplatform), null)
-//                    Text("Compose: $greeting")
-//                }
-//            }
-//        }
+        val chromaListener = ChromaListener(WindowedAudioSource(audioPlayer))
+        val viewModel = remember { ChordListenerViewModel(chromaListener) }
+        ChordListenerView(viewModel)
     }
 }

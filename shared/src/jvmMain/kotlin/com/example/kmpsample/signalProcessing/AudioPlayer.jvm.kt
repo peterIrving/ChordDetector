@@ -9,9 +9,9 @@ import kotlinx.coroutines.launch
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 
-class JVMAudioPlayer: AudioPlayer {
+class JVMAudioPlayer(override val sampleRate: Int): AudioPlayer {
     override fun samples(): Flow<FloatArray> = callbackFlow {
-        val format = AudioFormat(44100f, 16, 1, true, false)
+        val format = AudioFormat(sampleRate.toFloat(), 16, 1, true, false)
         val line = AudioSystem.getTargetDataLine(format)
         line.open(format)
         line.start()
@@ -32,4 +32,4 @@ class JVMAudioPlayer: AudioPlayer {
         }
     }
 }
-actual fun getAudioPlayer(): AudioPlayer = JVMAudioPlayer()
+fun getAudioPlayer(requestedSampleRate: Int): AudioPlayer = JVMAudioPlayer(requestedSampleRate)
