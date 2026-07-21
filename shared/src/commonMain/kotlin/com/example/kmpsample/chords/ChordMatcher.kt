@@ -24,6 +24,9 @@ class ChordMatcher(private val templates: Map<String, FloatArray> = defaultTempl
             for (root in roots) {
                 templates["$root major"] = ChordTemplates.majorTemplate(root)
                 templates["$root minor"] = ChordTemplates.minorTemplate(root)
+                templates["$root maj7"] = ChordTemplates.major7Template(root)
+                templates["$root dom7"] = ChordTemplates.dom7Template(root)
+                templates["$root min7"] = ChordTemplates.minor7Template(root)
             }
             return templates
         }

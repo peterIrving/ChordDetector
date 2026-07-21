@@ -1,5 +1,6 @@
 package com.example.kmpsample.pitchDetection
 
+import com.example.kmpsample.MagnitudeCompressor
 import kotlin.math.log2
 import kotlin.math.roundToInt
 
@@ -7,10 +8,12 @@ import kotlin.math.roundToInt
 
 data class ChromaAnalyzerConfig (
     val silenceDbThreshold: Double = -50.0,
-    val minFrequency: Double = 70.0
+    val minFrequency: Double = 70.0,
+    val noiseFloor: Float = 2.0f,
 )
 
 class ChromaAnalyzer(val config: ChromaAnalyzerConfig = ChromaAnalyzerConfig()) {
+    /// Only if a bin meets
     fun computeChroma(window: FloatArray, sampleRate: Int) : ChromaVector? {
         val mags = SpectrumAnalyzer.magnitudeSpectrum(window, config.silenceDbThreshold) ?: return null
 
@@ -19,9 +22,15 @@ class ChromaAnalyzer(val config: ChromaAnalyzerConfig = ChromaAnalyzerConfig()) 
         for (bin in 1 until mags.size) {
             val frequency = SpectrumAnalyzer.binToFrequency(bin, sampleRate, window.size)
             if (frequency < config.minFrequency) continue
+            if(mags[bin] < config.noiseFloor) continue
 
             val pitch = frequencyToPitchClass(frequency)
+
             chroma[pitch] += mags[bin]
+        }
+
+        for (i in chroma.indices) {
+            chroma[i] += MagnitudeCompressor.logCompress(mags[i])
         }
 
         return ChromaVector(normalize(chroma))

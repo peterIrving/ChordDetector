@@ -2,14 +2,21 @@ package com.example.kmpsample.chords
 
 import kotlin.math.sqrt
 
-class ChordTemplates {
+object  ChordTemplates {
     private val noteIndex = mapOf(
         "C" to 0, "C#" to 1, "D" to 2, "D#" to 3, "E" to 4, "F" to 5,
         "F#" to 6, "G" to 7, "G#" to 8, "A" to 9, "A#" to 10, "B" to 11
     )
 
+    // This doesn't scale well - advanced chord detection would be super annoying
+    // if I want to track individual notes, this templating could be too rigid
+    // but a multi-note guitar tuner only has to worry about standard tuning frequencies
     fun majorTemplate(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 7))
+    fun major7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 11))
+    fun dom7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 10))
     fun minorTemplate(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 3, 7))
+    fun minor7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 3, 7, 10))
+
 
     private fun chordTemplate(root: String, intervals: IntArray): FloatArray {
         val rootIndex = noteIndex.getValue(root)
