@@ -12,8 +12,8 @@ object  ChordTemplates {
     // if I want to track individual notes, this templating could be too rigid
     // but a multi-note guitar tuner only has to worry about standard tuning frequencies
     fun majorTemplate(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 7))
-    fun major7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 11))
-    fun dom7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 10))
+    fun major7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 7, 11))
+    fun dom7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 7, 10))
     fun minorTemplate(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 3, 7))
     fun minor7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 3, 7, 10))
 
@@ -28,13 +28,3 @@ object  ChordTemplates {
     }
 }
 
-fun cosineSimilarity(a: FloatArray, b: FloatArray): Float {
-    var dot = 0f; var normA = 0f; var normB = 0F
-    for (i in a.indices){
-        dot += a[i] * b[i]
-        normA += a[i] * a[i]
-        normB += b[i] * b[i]
-    }
-    if(normA == 0f || normB == 0f) return 0f
-    return dot / (sqrt(normA) * sqrt(normB))
-}

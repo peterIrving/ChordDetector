@@ -22,6 +22,9 @@ class WindowedAudioSource(
 ) {
     private val ring = RingBuffer(windowSize)
     fun windows(): Flow<AudioWindow> = capture.samples().transform {
+        /// Potential optimization. right now once, its full,
+        // every sample emission henceforth will push a new audio window down the pipeline.
+        // That may be more frequent than necessary
         ring.write(it)
         if (ring.isFull) {
             emit(
