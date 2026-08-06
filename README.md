@@ -9,6 +9,10 @@ Platform status: desktop/JVM is the reference target and works best. iOS runs bu
 finnicky (the OS negotiates its own mic sample rate, see iOS Platform Differences). Android
 capture is implemented but not yet verified on a device.
 
+This repo is a study in DSP pipeline staging — how a real-time audio signal chain is broken into
+small, shared, testable stages. (For an architecture/BLE-focused sample, see the companion KMP
+Bluetooth project.)
+
 ## Overview
 Kotlin Multiplatform project targeting Desktop (JVM), iOS and Android. The signal-processing
 chain is written once and shared — the only `expect`/`actual` boundary is the microphone, since
@@ -51,16 +55,13 @@ size is the obvious optimization for long sessions on mobile.
 ### 4. Pitch classes — `ChromaAnalyzer` / `ChromaVector`
 Chord identity depends on *which* notes are present, not their octave. Each magnitude bin is mapped to a
 frequency, then to a MIDI number mod 12, folding all energy into a 12-element chroma vector (C, C#, ... B).
-Bins below a min frequency / noise floor are skipped; the vector is log-compressed and normalized.
+Bins below a min frequency / noise floor are skipped; the vector is normalized.
 
 ### 5. Chord match — `ChordMatcher` / `ChordTemplates`
 The 12-d chroma is compared against a bank of chord templates (major / minor / maj7 / dom7 / min7 for each
 of the 12 roots) using **cosine similarity** — it measures the angle between vectors, not magnitude, so it
 ignores how loud the input was and only cares whether energy landed on the same pitch classes. Best match
 wins, with the similarity score as a confidence.
-
-(A separate `PitchDetector` implements single-note detection via Harmonic Product Spectrum + parabolic
-interpolation — used for the tuner/pitch path rather than chord matching.)
 
 ## Project structure
 
