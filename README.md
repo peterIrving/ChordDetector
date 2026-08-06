@@ -17,7 +17,8 @@ Bluetooth project.)
 Kotlin Multiplatform project targeting Desktop (JVM), iOS and Android. The signal-processing
 chain is written once and shared — the only `expect`/`actual` boundary is the microphone, since
 each platform exposes audio through a different native API. Everything downstream of the raw
-sample stream is common code.
+sample stream is common code, and the UI is shared too (Compose Multiplatform), so each platform
+module is just a thin host.
 
 ## The DSP pipeline
 Each stage is a small, testable unit. Data flows as a coroutine `Flow`, one analysis window at a time:
@@ -66,8 +67,9 @@ wins, with the similarity score as a confidence.
 ## Project structure
 
 ### ./shared/src/commonMain/
-The whole DSP pipeline and the `ChordListenerViewModel`. `signalProcessing/` (capture interface,
-ring buffer, windowing, FFT, RMS/dB), `pitchDetection/` (spectrum, chroma, note mapping), `chords/` (templates,
+The whole DSP pipeline, the `ChordListenerViewModel`, and the Compose Multiplatform UI (`App.kt`,
+`ChordListenerView.kt`, `ChromaView.kt`). `signalProcessing/` (capture interface, ring buffer,
+windowing, FFT, RMS/dB), `pitchDetection/` (spectrum, chroma, note mapping), `chords/` (templates,
 matcher, cosine similarity). Platform-agnostic — this is the shared "core".
 
 ### ./shared/src/jvmMain/ · androidMain/ · iosMain/
@@ -77,7 +79,8 @@ The `actual` mic capture per platform. Everything else in the pipeline is inheri
 Compose Desktop app. The reference target — the pipeline is proven here.
 
 ### ./androidApp/ · ./iosApp/
-Compose / SwiftUI front-ends over the same shared `ChordListenerViewModel`.
+Thin platform hosts that embed the shared Compose UI — Android via an `Activity`, iOS via a SwiftUI
+wrapper around `MainViewController` (`ComposeUIViewController`). No platform-specific screens.
 
 #### Android Platform Differences
 Mic capture requires the `RECORD_AUDIO` runtime permission. Capture is implemented (`AudioRecord`) but
