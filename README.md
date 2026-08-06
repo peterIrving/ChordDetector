@@ -5,9 +5,9 @@ Listens to a live microphone signal and identifies the chord being played in rea
 The entire DSP pipeline (mic -> windowing -> FFT -> chroma -> chord match) lives in shared
 Kotlin `commonMain` and runs on all three targets. Only mic capture is platform-specific.
 
-Platform status: desktop/JVM is the reference target and works best. iOS runs but is
-finnicky (the OS negotiates its own mic sample rate, see iOS Platform Differences). Android
-capture is implemented but not yet verified on a device.
+Platform status: all three targets run, but not equally polished. Desktop/JVM is the reference
+and most reliable. iOS runs but is finnicky (the OS negotiates its own mic sample rate, see iOS
+Platform Differences). Android runs via `AudioRecord` but is the least thoroughly tested.
 
 This repo is a study in DSP pipeline staging — how a real-time audio signal chain is broken into
 small, shared, testable stages. (For an architecture/BLE-focused sample, see the companion KMP
@@ -67,7 +67,7 @@ wins, with the similarity score as a confidence.
 
 ### ./shared/src/commonMain/
 The whole DSP pipeline and the `ChordListenerViewModel`. `signalProcessing/` (capture interface,
-ring buffer, windowing, FFT, RMS/dB), `pitchDetection/` (spectrum, chroma, pitch), `chords/` (templates,
+ring buffer, windowing, FFT, RMS/dB), `pitchDetection/` (spectrum, chroma, note mapping), `chords/` (templates,
 matcher, cosine similarity). Platform-agnostic — this is the shared "core".
 
 ### ./shared/src/jvmMain/ · androidMain/ · iosMain/
@@ -94,6 +94,9 @@ is the main reason iOS behavior is currently finnicky.
 - iOS: open `./iosApp/` in Xcode, run on a device (mic capture needs real hardware)
 
 ## Status / next steps
-- Desktop path is solid; mobile capture needs on-device verification.
+- All three targets run; desktop is the most reliable, mobile is rougher.
+- Detection is input-level dependent: the silence gate (`-50 dB`) and noise floor are tuned for the
+  desktop mic. Consistent cross-device results need input-level normalization and/or per-platform
+  threshold tuning — not sample-rate changes. (See `docs/dsp_concepts.md` for the tunable knobs.)
 - Explicit hop size to stop reprocessing near-identical windows (real CPU/battery win on long sessions).
 - DSP-math unit tests (FFT of a pure sine lands in the expected bin; matcher IDs a synthetic C-major chroma).

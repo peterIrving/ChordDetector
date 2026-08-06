@@ -74,3 +74,64 @@ magnitude spectrum -> `ChromaAnalyzer` -> `ChordMatcher`.
   similarity measures the angle between them (not magnitude), which is why it fits here —
   it doesn't care how loud the input was, only whether energy landed on the same pitch
   classes as the template.
+
+## Tuning the pipeline
+The pipeline's behavior is set by a handful of constants — most in `ChromaAnalyzerConfig`
+and `WindowedAudioSource`. They trade off frequency resolution, latency, compute, and
+sensitivity. The important distinction: some knobs are **absolute** (depend on input
+loudness / mic gain, so they behave differently per device) and some are not.
+
+### Window size (`WindowedAudioSource`, default 4096)
+- Bigger window -> finer frequency resolution (`sampleRate / windowSize` Hz per bin), but
+  higher latency (you wait for more samples) and more compute per FFT.
+- Smaller window -> lower latency and cheaper, but coarser bins — worse at separating close
+  low notes. At 44100 Hz, 4096 samples ≈ 10.7 Hz/bin and ≈ 93 ms of audio per window.
+- Must stay a power of 2 (radix-2 FFT).
+- Rule of thumb: pick the smallest window that still resolves the lowest note you care about
+  (e.g. a guitar low E is ~82 Hz — you need bins fine enough to place it).
+
+### Hop size (currently uncontrolled — hop == incoming chunk size)
+- Smaller hop -> more overlap between windows -> smoother output, more compute.
+- Larger hop -> less compute, but more time between analyses (coarser time resolution).
+- Adding an explicit hop is the main performance lever for long-running sessions; right now
+  every incoming chunk re-emits a near-identical full window.
+
+### Sample rate (`AudioPlayer`, 44100)
+- Sets the Nyquist ceiling (`sampleRate / 2`) and, together with window size, the Hz-per-bin
+  and window duration.
+- It's threaded through the frequency math, so a device that negotiates a different rate
+  (e.g. iOS returning 48000) self-corrects — the bin->frequency mapping stays right. This is
+  **not** a consistency knob; changing it mainly shifts resolution/latency, not correctness.
+
+### Silence gate (`silenceDbThreshold`, -50 dB)
+- Windows quieter than this (by RMS in dB) are dropped before any FFT work. Raise it toward 0
+  to ignore more quiet/background input; lower it (more negative) to analyze quieter signals.
+- **Absolute / level-dependent** — it compares against real input loudness, which depends on
+  mic gain. This is the single biggest source of cross-device inconsistency.
+
+### Noise floor (`noiseFloor`, 2.0)
+- Per-bin magnitude cutoff: bins weaker than this don't contribute to the chroma. Raise it to
+  reject spurious low-energy bins (cleaner chroma, but may drop real quiet notes); lower it to
+  include more (noisier chroma).
+- Also **absolute** — FFT magnitude scale depends on input level and windowing, so like the
+  silence gate it behaves differently across devices.
+
+### Min frequency (`minFrequency`, 70 Hz)
+- Bins below this frequency are ignored. Set it near the lowest note you expect (≈80 Hz for
+  guitar) to cut DC offset and low-frequency rumble without discarding real notes.
+
+### Input-level normalization (not present yet — the fix for cross-device consistency)
+- Because the silence gate and noise floor are absolute, differing mic gain makes them fire
+  differently on each device. Normalizing each window's amplitude (divide by peak or RMS, or a
+  simple AGC) *before* the gates turns those thresholds into relative ones, so the same config
+  ports across desktop and mobile. This is the honest fix for the platform inconsistency — not
+  changing the sample rate.
+
+### Chord templates (`ChordTemplates`)
+- Currently binary present/absent per pitch class. You could weight root/third/fifth
+  differently, or add more chord types. More templates = finer distinctions but a higher chance
+  of near-ties in cosine similarity (lower confidence margins).
+
+**A practical tuning order:** set window size for your resolution/latency need -> normalize input
+level -> set the silence gate and noise floor against that normalized level -> set min frequency
+to your instrument's range.
