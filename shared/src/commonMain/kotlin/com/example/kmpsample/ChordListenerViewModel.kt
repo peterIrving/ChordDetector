@@ -15,19 +15,26 @@ import kotlinx.coroutines.launch
 
 data class ChordListenerViewState (
     val chordMatch: ChordMatch?,
-    val chromaVector: ChromaVector?
+    val chromaVector: ChromaVector?,
+    // Provenance of the analyzed window — useful for logging/replay (see Frame).
+    val captureTimeMs: Long,
+    val sampleOffset: Long,
 )
 
 class ChordListenerViewModel(private val chromaListener: ChromaListener): ViewModel( ) {
     private val _state = MutableStateFlow<ChordListenerViewState?>(null)
     val state: StateFlow<ChordListenerViewState?> = _state.asStateFlow()
 
+    private val chordMatcher = ChordMatcher()
+
     init {
         viewModelScope.launch {
-            chromaListener.listen().collect { chromaVector ->
-                val match = ChordMatcher().match(chromaVector)
+            chromaListener.listen().collect { frame ->
+                val match = chordMatcher.match(frame.value)
                 if (match != null) {
-                    _state.update { ChordListenerViewState(match, chromaVector) }
+                    _state.update {
+                        ChordListenerViewState(match, frame.value, frame.captureTimeMs, frame.sampleOffset)
+                    }
                 }
             }
         }

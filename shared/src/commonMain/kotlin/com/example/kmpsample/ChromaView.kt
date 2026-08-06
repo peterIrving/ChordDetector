@@ -15,8 +15,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kmpsample.pitchDetection.ChromaVector
+import com.example.kmpsample.pitchDetection.PitchClass
 
-private val noteLabels = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+private val noteLabels = PitchClass.entries.map { it.displayName }
 
 @Composable
 fun ChromaBarsView(

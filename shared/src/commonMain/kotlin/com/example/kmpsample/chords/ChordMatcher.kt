@@ -1,6 +1,7 @@
 package com.example.kmpsample.chords
 
 import com.example.kmpsample.pitchDetection.ChromaVector
+import com.example.kmpsample.pitchDetection.PitchClass
 
 data class ChordMatch(val name: String, val confidence: Float)
 
@@ -18,15 +19,14 @@ class ChordMatcher(private val templates: Map<String, FloatArray> = defaultTempl
     }
     companion object {
         fun defaultTemplates() :  Map<String, FloatArray>{
-            /// TODO refactor - super messy redefining notes here... or are roots/notes different
-            val roots = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
             val templates = mutableMapOf<String, FloatArray>()
-            for (root in roots) {
-                templates["$root major"] = ChordTemplates.majorTemplate(root)
-                templates["$root minor"] = ChordTemplates.minorTemplate(root)
-                templates["$root maj7"] = ChordTemplates.major7Template(root)
-                templates["$root dom7"] = ChordTemplates.dom7Template(root)
-                templates["$root min7"] = ChordTemplates.minor7Template(root)
+            for (root in PitchClass.entries) {
+                val name = root.displayName
+                templates["$name major"] = ChordTemplates.majorTemplate(root)
+                templates["$name minor"] = ChordTemplates.minorTemplate(root)
+                templates["$name maj7"] = ChordTemplates.major7Template(root)
+                templates["$name dom7"] = ChordTemplates.dom7Template(root)
+                templates["$name min7"] = ChordTemplates.minor7Template(root)
             }
             return templates
         }

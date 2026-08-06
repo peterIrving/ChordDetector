@@ -1,35 +1,98 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Desktop (JVM).
+# README - Kotlin Multiplatform Real-Time Chord Detection
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+## Scope
+Listens to a live microphone signal and identifies the chord being played in real time.
+The entire DSP pipeline (mic -> windowing -> FFT -> chroma -> chord match) lives in shared
+Kotlin `commonMain` and runs on all three targets. Only mic capture is platform-specific.
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+Platform status: desktop/JVM is the reference target and works best. iOS runs but is
+finnicky (the OS negotiates its own mic sample rate, see iOS Platform Differences). Android
+capture is implemented but not yet verified on a device.
 
-### Running the apps
+## Overview
+Kotlin Multiplatform project targeting Desktop (JVM), iOS and Android. The signal-processing
+chain is written once and shared — the only `expect`/`actual` boundary is the microphone, since
+each platform exposes audio through a different native API. Everything downstream of the raw
+sample stream is common code.
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+## The DSP pipeline
+Each stage is a small, testable unit. Data flows as a coroutine `Flow`, one analysis window at a time:
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+```
+mic samples          WindowedAudioSource        SpectrumAnalyzer            ChromaAnalyzer         ChordMatcher
+Flow<FloatArray>  ->  RingBuffer (4096)     ->   silence gate -> Hann   ->   12-bin chroma    ->   cosine similarity
+(AudioPlayer)        emits AudioWindow           -> FFT -> magnitudes        (pitch classes)       vs chord templates
+```
 
-### Running tests
+### 1. Capture — `AudioPlayer` (expect/actual)
+Emits a `Flow<FloatArray>` of raw PCM samples normalized to `-1.0..1.0`, plus the `sampleRate`.
+This is the only platform-specific piece: `JVMAudioPlayer` (javax.sound.sampled), `AndroidAudioPlayer`
+(`AudioRecord`), `IOSAudioPlayer` (`AVAudioEngine` input tap).
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+### 2. Windowing — `WindowedAudioSource` / `RingBuffer`
+FFT needs a fixed block of samples, not a single amplitude — frequency is an oscillation over time,
+so you have to observe a span of samples to measure it. Incoming chunks are written into a 4096-sample
+`RingBuffer`; once full it emits an `AudioWindow` (samples + sampleRate + capture-time/sample-offset
+provenance for logging). Window size sets the frequency resolution (`sampleRate / windowSize` Hz per bin).
+Known limitation: hop size is currently uncontrolled — once the ring is full every incoming chunk
+re-emits a near-identical window, so windows overlap ~90%+ and get fully re-analyzed. An explicit hop
+size is the obvious optimization for long sessions on mobile.
 
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :shared:jvmTest`
-- iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
+### 3. Spectrum — `SpectrumAnalyzer` -> `HannWindow` -> `FFT`
+- **Silence gate:** RMS -> dB; windows below `-50 dB` are dropped before any FFT work.
+- **Hann window:** the FFT assumes the sample block loops forever. Real audio doesn't line up at the
+  seam, and that discontinuity leaks false energy across bins (spectral leakage). A Hann taper fades both
+  edges to zero first, trading a slightly wider peak for much less leakage.
+- **FFT:** in-place radix-2 Cooley-Tukey (`FFT.kt`). Requires a power-of-2 size because it recursively
+  splits the array into even/odd halves — checked with the `n and (n - 1) == 0` bit trick.
+- **Magnitudes:** only the first `N/2` bins are returned. For real input the spectrum is mirror-symmetric,
+  and Nyquist caps meaningful content at half the sample rate — the upper half is a redundant reflection.
 
----
+### 4. Pitch classes — `ChromaAnalyzer` / `ChromaVector`
+Chord identity depends on *which* notes are present, not their octave. Each magnitude bin is mapped to a
+frequency, then to a MIDI number mod 12, folding all energy into a 12-element chroma vector (C, C#, ... B).
+Bins below a min frequency / noise floor are skipped; the vector is log-compressed and normalized.
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+### 5. Chord match — `ChordMatcher` / `ChordTemplates`
+The 12-d chroma is compared against a bank of chord templates (major / minor / maj7 / dom7 / min7 for each
+of the 12 roots) using **cosine similarity** — it measures the angle between vectors, not magnitude, so it
+ignores how loud the input was and only cares whether energy landed on the same pitch classes. Best match
+wins, with the similarity score as a confidence.
+
+(A separate `PitchDetector` implements single-note detection via Harmonic Product Spectrum + parabolic
+interpolation — used for the tuner/pitch path rather than chord matching.)
+
+## Project structure
+
+### ./shared/src/commonMain/
+The whole DSP pipeline and the `ChordListenerViewModel`. `signalProcessing/` (capture interface,
+ring buffer, windowing, FFT, RMS/dB), `pitchDetection/` (spectrum, chroma, pitch), `chords/` (templates,
+matcher, cosine similarity). Platform-agnostic — this is the shared "core".
+
+### ./shared/src/jvmMain/ · androidMain/ · iosMain/
+The `actual` mic capture per platform. Everything else in the pipeline is inherited from `commonMain`.
+
+### ./desktopApp/
+Compose Desktop app. The reference target — the pipeline is proven here.
+
+### ./androidApp/ · ./iosApp/
+Compose / SwiftUI front-ends over the same shared `ChordListenerViewModel`.
+
+#### Android Platform Differences
+Mic capture requires the `RECORD_AUDIO` runtime permission. Capture is implemented (`AudioRecord`) but
+not yet verified on a device.
+
+#### iOS Platform Differences
+`AVAudioSession` does not guarantee the requested sample rate — the OS picks its own, so `IOSAudioPlayer`
+reads back the *actual* rate from the input node and carries that through the pipeline. This negotiation
+is the main reason iOS behavior is currently finnicky.
+
+## Running the app
+- Desktop: `./gradlew :desktopApp:run`
+- Android: open the project in Android Studio, sync gradle, run
+- iOS: open `./iosApp/` in Xcode, run on a device (mic capture needs real hardware)
+
+## Status / next steps
+- Desktop path is solid; mobile capture needs on-device verification.
+- Explicit hop size to stop reprocessing near-identical windows (real CPU/battery win on long sessions).
+- DSP-math unit tests (FFT of a pure sine lands in the expected bin; matcher IDs a synthetic C-major chroma).

@@ -1,30 +1,25 @@
 package com.example.kmpsample.chords
 
-import kotlin.math.sqrt
+import com.example.kmpsample.pitchDetection.PitchClass
 
 object  ChordTemplates {
-    private val noteIndex = mapOf(
-        "C" to 0, "C#" to 1, "D" to 2, "D#" to 3, "E" to 4, "F" to 5,
-        "F#" to 6, "G" to 7, "G#" to 8, "A" to 9, "A#" to 10, "B" to 11
-    )
 
     // This doesn't scale well - advanced chord detection would be super annoying
     // if I want to track individual notes, this templating could be too rigid
     // but a multi-note guitar tuner only has to worry about standard tuning frequencies
-    fun majorTemplate(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 7))
-    fun major7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 7, 11))
-    fun dom7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 4, 7, 10))
-    fun minorTemplate(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 3, 7))
-    fun minor7Template(note: String): FloatArray = chordTemplate(note, intArrayOf(0, 3, 7, 10))
+    fun majorTemplate(root: PitchClass): FloatArray = chordTemplate(root, intArrayOf(0, 4, 7))
+    fun major7Template(root: PitchClass): FloatArray = chordTemplate(root, intArrayOf(0, 4, 7, 11))
+    fun dom7Template(root: PitchClass): FloatArray = chordTemplate(root, intArrayOf(0, 4, 7, 10))
+    fun minorTemplate(root: PitchClass): FloatArray = chordTemplate(root, intArrayOf(0, 3, 7))
+    fun minor7Template(root: PitchClass): FloatArray = chordTemplate(root, intArrayOf(0, 3, 7, 10))
 
 
-    private fun chordTemplate(root: String, intervals: IntArray): FloatArray {
-        val rootIndex = noteIndex.getValue(root)
+    private fun chordTemplate(root: PitchClass, intervals: IntArray): FloatArray {
         val template = FloatArray(12)
         for (interval in intervals) {
-            template[(rootIndex + interval) % 12] = 1f;
+            template[(root.ordinal + interval) % 12] = 1f
         }
-        return template;
+        return template
     }
 }
 

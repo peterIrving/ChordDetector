@@ -26,7 +26,7 @@ class ChromaAnalyzer(val config: ChromaAnalyzerConfig = ChromaAnalyzerConfig()) 
 
             val pitch = frequencyToPitchClass(frequency)
 
-            chroma[pitch] += mags[bin]
+            chroma[pitch.ordinal] += mags[bin]
         }
 
         for (i in chroma.indices) {
@@ -36,11 +36,11 @@ class ChromaAnalyzer(val config: ChromaAnalyzerConfig = ChromaAnalyzerConfig()) 
         return ChromaVector(normalize(chroma))
     }
 
-    private fun frequencyToPitchClass(frequency: Double): Int {
+    private fun frequencyToPitchClass(frequency: Double): PitchClass {
         // Same formula NoteMapper uses to get a MIDI number, just without
-        // converting to octave afterward — we only want the note name (mod 12).
+        // converting to octave afterward — we only want the pitch class (mod 12).
         val midiNumber = (69 + 12 * log2(frequency / 440.0)).roundToInt()
-        return ((midiNumber % 12) + 12) % 12 // guard against negative mod for very low frequencies
+        return PitchClass.ofMidi(midiNumber)
     }
 
     private fun normalize(chroma: FloatArray): List<Float> {
